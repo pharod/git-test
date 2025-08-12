@@ -1,0 +1,24 @@
+{
+  "name": "youtube-subtitle-extractor",
+  "version": "1.0.0",
+  "description": "A Node.js script to extract subtitles from YouTube videos",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "demo": "node demo.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "youtube",
+    "subtitles",
+    "captions",
+    "transcript",
+    "nodejs"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "youtube-transcript": "^1.2.1",
+    "ytdl-core": "^4.11.5"
+  }
+}
