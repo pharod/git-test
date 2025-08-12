@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 
 const { extractVideoId, isValidYouTubeUrl } = require('./index.js');
+const { 
+  formatWhisperNodeOutput, 
+  formatNodejsWhisperOutput 
+} = require('./videoProcessor.js');
 
 console.log('🧪 YouTube Subtitle Extractor - Demo & Test\n');
 
@@ -60,11 +64,54 @@ sampleTranscript.slice(0, 2).forEach((entry, index) => {
   console.log(`${index + 1}\n${startTime} --> ${endTime}\n${entry.text}\n`);
 });
 
-console.log('=== Usage Instructions ===');
-console.log('To use this tool with a video that has captions enabled:');
-console.log('1. Find a YouTube video with captions/subtitles');
-console.log('2. Run: node index.js "VIDEO_URL"');
-console.log('3. Choose format: node index.js "VIDEO_URL" [txt|json|srt]');
-console.log('\nNote: The provided test video has disabled captions.');
-console.log('Try with educational videos, TED talks, or official channels');
-console.log('that typically have captions enabled.');
+console.log('=== Enhanced Features Demo ===');
+console.log('🚀 NEW: Automatic transcription when subtitles are not available!');
+console.log('');
+console.log('Enhanced usage options:');
+console.log('1. Basic: node index.js "VIDEO_URL"');
+console.log('2. Force transcription: node index.js "VIDEO_URL" txt --force-transcribe');
+console.log('3. Different language: node index.js "VIDEO_URL" srt --language=es');
+console.log('4. Different AI model: node index.js "VIDEO_URL" json --model=small');
+console.log('5. Keep audio files: node index.js "VIDEO_URL" txt --keep-files');
+console.log('');
+console.log('=== How It Works ===');
+console.log('1. 📋 Smart Mode: Tries existing subtitles first');
+console.log('2. 📥 If no subtitles: Downloads video audio');
+console.log('3. 🎵 Converts audio to optimal format');
+console.log('4. 🎙️  Uses AI (Whisper) to transcribe speech');
+console.log('5. ⏰ Preserves timestamps in all formats');
+console.log('6. 🧹 Cleans up temporary files');
+console.log('');
+console.log('=== AI Transcription Sample ===');
+
+// Show what AI transcription output would look like
+const mockWhisperOutput = [
+  { speech: "Welcome to this tutorial on machine learning", start: 0, end: 3 },
+  { speech: "Today we'll explore neural networks", start: 3.5, end: 6 },
+  { speech: "and their practical applications", start: 6.2, end: 8.5 }
+];
+
+const formattedOutput = formatWhisperNodeOutput(mockWhisperOutput);
+console.log('AI-generated transcript with timestamps:');
+formattedOutput.forEach(entry => {
+  const minutes = Math.floor(entry.offset / 60000);
+  const seconds = Math.floor((entry.offset % 60000) / 1000);
+  const timestamp = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+  console.log(`[${timestamp}] ${entry.text}`);
+});
+
+console.log('');
+console.log('=== Supported Languages ===');
+console.log('English, Spanish, French, German, Italian, Portuguese,');
+console.log('Russian, Japanese, Korean, Chinese, Arabic, Turkish,');
+console.log('Hindi, and many more! Use --language=LANG');
+console.log('');
+console.log('=== Requirements for AI Transcription ===');
+console.log('• FFmpeg installed (for audio processing)');
+console.log('• Python + OpenAI Whisper (pip install openai-whisper)');
+console.log('• Sufficient disk space for temporary files');
+console.log('• Processing power (larger models need more resources)');
+console.log('');
+console.log('=== Note ===');
+console.log('Even if subtitles exist, you can force transcription');
+console.log('to get potentially more accurate or different results!');

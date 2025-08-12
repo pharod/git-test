@@ -3,6 +3,13 @@
 const { YoutubeTranscript } = require('youtube-transcript');
 const fs = require('fs');
 const path = require('path');
+const { 
+  downloadVideo, 
+  extractAudioToWav, 
+  transcribeAudio, 
+  cleanupFiles, 
+  getVideoInfo 
+} = require('./videoProcessor');
 
 /**
  * Extract video ID from YouTube URL
@@ -85,11 +92,21 @@ function formatSRTTime(ms) {
 }
 
 /**
- * Main function to extract subtitles
+ * Main function to extract subtitles with transcription fallback
  * @param {string} url - YouTube video URL
  * @param {string} format - Output format (txt, json, srt)
+ * @param {object} options - Additional options
  */
-async function extractSubtitles(url, format = 'txt') {
+async function extractSubtitles(url, format = 'txt', options = {}) {
+  const {
+    forceTranscribe = false,
+    language = 'en',
+    model = 'base',
+    keepFiles = false
+  } = options;
+
+  let tempFiles = [];
+  
   try {
     console.log('🔍 Validating YouTube URL...');
     
@@ -103,16 +120,78 @@ async function extractSubtitles(url, format = 'txt') {
     }
     
     console.log(`📹 Video ID: ${videoId}`);
-    console.log('📥 Fetching transcript...');
     
-    const transcript = await YoutubeTranscript.fetchTranscript(videoId);
-    
+    // Get video info
+    try {
+      const videoInfo = await getVideoInfo(videoId);
+      console.log(`🎬 Video: ${videoInfo.title}`);
+      console.log(`👤 Author: ${videoInfo.author}`);
+      console.log(`⏱️  Duration: ${Math.floor(videoInfo.duration / 60)}:${(videoInfo.duration % 60).toString().padStart(2, '0')}`);
+    } catch (infoError) {
+      console.warn('⚠️  Could not get video info:', infoError.message);
+    }
+
+    let transcript = null;
+
+    // Try to get existing transcript first (unless forced to transcribe)
+    if (!forceTranscribe) {
+      try {
+        console.log('📥 Fetching existing transcript...');
+        transcript = await YoutubeTranscript.fetchTranscript(videoId);
+        
+        if (transcript && transcript.length > 0) {
+          console.log(`✅ Found ${transcript.length} existing transcript entries`);
+        }
+      } catch (transcriptError) {
+        console.log('📭 No existing transcript found');
+        console.log('🎙️  Will attempt to transcribe audio...');
+      }
+    } else {
+      console.log('🎙️  Forced transcription mode - skipping existing transcript check');
+    }
+
+    // If no existing transcript, download and transcribe
     if (!transcript || transcript.length === 0) {
-      throw new Error('No transcript available for this video');
+      try {
+        console.log('\n🔄 Starting automatic transcription process...');
+        
+        // Download audio
+        const audioPath = await downloadVideo(videoId);
+        tempFiles.push(audioPath);
+        
+        // Convert to WAV
+        const wavPath = await extractAudioToWav(audioPath);
+        tempFiles.push(wavPath);
+        
+        // Transcribe
+        transcript = await transcribeAudio(wavPath, {
+          language,
+          model,
+          includeTimestamps: true
+        });
+        
+        if (!transcript || transcript.length === 0) {
+          throw new Error('Transcription failed to produce any results');
+        }
+        
+        console.log(`✅ Generated ${transcript.length} transcript entries from audio`);
+        
+      } catch (transcriptionError) {
+        console.error('\n❌ Transcription failed:', transcriptionError.message);
+        
+        if (transcriptionError.message.includes('No working speech-to-text engine')) {
+          console.error('\n💡 To enable automatic transcription:');
+          console.error('   1. Install Python: https://python.org');
+          console.error('   2. Install Whisper: pip install openai-whisper');
+          console.error('   3. Or try: pip install whisper-cpp');
+          console.error('\n   For now, this tool can only extract existing subtitles.');
+        }
+        
+        process.exit(1);
+      }
     }
     
-    console.log(`✅ Found ${transcript.length} transcript entries`);
-    
+    // Generate output
     let output;
     let filename;
     
@@ -135,10 +214,10 @@ async function extractSubtitles(url, format = 'txt') {
     const filepath = path.join(__dirname, filename);
     fs.writeFileSync(filepath, output, 'utf8');
     
-    console.log(`✅ Transcript saved to: ${filename}`);
+    console.log(`\n✅ Transcript saved to: ${filename}`);
     console.log(`📄 File location: ${filepath}`);
     
-    // Also display first few lines of the transcript
+    // Show preview
     console.log('\n📖 Preview (first 3 entries):');
     const preview = transcript.slice(0, 3);
     preview.forEach((entry, index) => {
@@ -152,15 +231,31 @@ async function extractSubtitles(url, format = 'txt') {
       console.log('...');
     }
     
+    // Cleanup temporary files unless keeping them
+    if (!keepFiles && tempFiles.length > 0) {
+      cleanupFiles(tempFiles);
+    } else if (keepFiles && tempFiles.length > 0) {
+      console.log('\n📁 Temporary files kept:');
+      tempFiles.forEach(file => console.log(`   ${file}`));
+    }
+    
   } catch (error) {
-    console.error('❌ Error:', error.message);
+    console.error('\n❌ Error:', error.message);
+    
+    // Cleanup on error
+    if (tempFiles.length > 0) {
+      cleanupFiles(tempFiles);
+    }
     
     if (error.message.includes('Transcript is disabled')) {
-      console.error('💡 Tip: This video has disabled transcripts/captions');
+      console.error('\n💡 This video has disabled transcripts/captions');
+      console.error('   The tool will try automatic transcription instead...');
     } else if (error.message.includes('No transcript available')) {
-      console.error('💡 Tip: Try a video that has captions enabled');
+      console.error('\n💡 No captions found - trying automatic transcription...');
     } else if (error.message.includes('Video unavailable')) {
-      console.error('💡 Tip: Make sure the video exists and is public');
+      console.error('\n💡 Make sure the video exists and is public');
+    } else if (error.message.includes('Invalid YouTube URL')) {
+      console.error('\n💡 Please provide a valid YouTube URL');
     }
     
     process.exit(1);
@@ -172,26 +267,76 @@ function main() {
   const args = process.argv.slice(2);
   
   if (args.length === 0) {
-    console.log('🎬 YouTube Subtitle Extractor');
-    console.log('Usage: node index.js <youtube_url> [format]');
+    console.log('🎬 YouTube Subtitle Extractor (Enhanced)');
+    console.log('Usage: node index.js <youtube_url> [format] [options]');
     console.log('');
     console.log('Arguments:');
     console.log('  youtube_url  YouTube video URL');
     console.log('  format       Output format: txt (default), json, srt');
     console.log('');
+    console.log('Options (append after format):');
+    console.log('  --force-transcribe    Force audio transcription even if subtitles exist');
+    console.log('  --language=LANG       Language for transcription (default: en)');
+    console.log('  --model=MODEL         Whisper model size: tiny, base, small, medium, large (default: base)');
+    console.log('  --keep-files          Keep temporary audio files after processing');
+    console.log('');
     console.log('Examples:');
     console.log('  node index.js "https://youtu.be/TGiQyWqfNbg"');
     console.log('  node index.js "https://youtu.be/TGiQyWqfNbg" srt');
-    console.log('  npm start "https://youtu.be/TGiQyWqfNbg" json');
+    console.log('  node index.js "https://youtu.be/TGiQyWqfNbg" txt --force-transcribe');
+    console.log('  node index.js "https://youtu.be/TGiQyWqfNbg" json --language=es --model=small');
+    console.log('  npm start "https://youtu.be/TGiQyWqfNbg" srt --keep-files');
+    console.log('');
+    console.log('Features:');
+    console.log('  ✅ Extract existing YouTube subtitles/captions');
+    console.log('  🎙️  Automatic speech-to-text transcription (when no subtitles)');
+    console.log('  📄 Multiple output formats (TXT, JSON, SRT)');
+    console.log('  🌍 Multi-language support');
+    console.log('  ⏰ Timestamp preservation');
     process.exit(0);
   }
   
   const url = args[0];
   const format = args[1] || 'txt';
   
-  console.log('🎬 YouTube Subtitle Extractor');
-  console.log('============================');
-  extractSubtitles(url, format);
+  // Parse options
+  const options = {
+    forceTranscribe: args.includes('--force-transcribe'),
+    keepFiles: args.includes('--keep-files'),
+    language: 'en',
+    model: 'base'
+  };
+  
+  // Parse language option
+  const langArg = args.find(arg => arg.startsWith('--language='));
+  if (langArg) {
+    options.language = langArg.split('=')[1];
+  }
+  
+  // Parse model option
+  const modelArg = args.find(arg => arg.startsWith('--model='));
+  if (modelArg) {
+    options.model = modelArg.split('=')[1];
+  }
+  
+  console.log('🎬 YouTube Subtitle Extractor (Enhanced)');
+  console.log('=========================================');
+  
+  if (options.forceTranscribe) {
+    console.log('🎙️  Mode: Forced Transcription');
+  } else {
+    console.log('📋 Mode: Smart (subtitles first, then transcription)');
+  }
+  
+  if (options.language !== 'en') {
+    console.log(`🌍 Language: ${options.language}`);
+  }
+  
+  if (options.model !== 'base') {
+    console.log(`🧠 Model: ${options.model}`);
+  }
+  
+  extractSubtitles(url, format, options);
 }
 
 // Default URL for testing if no arguments provided and NODE_ENV is development

@@ -1,19 +1,42 @@
-# YouTube Subtitle Extractor
+# YouTube Subtitle Extractor (Enhanced)
 
-A Node.js script that extracts subtitles/captions from YouTube videos and saves them in multiple formats (TXT, JSON, SRT).
+A powerful Node.js script that extracts subtitles/captions from YouTube videos. When subtitles aren't available, it automatically downloads the video, extracts audio, and generates transcripts using AI speech-to-text technology.
 
-## Features
+## 🚀 Features
 
-- ✅ Extract subtitles from any YouTube video with captions enabled
+### Core Functionality
+- ✅ Extract existing subtitles from YouTube videos with captions
+- 🎙️ **NEW**: Automatic speech-to-text transcription when subtitles aren't available
+- 📥 Smart fallback: tries existing subtitles first, then transcription
+- 🔄 Video download and audio extraction capabilities
+
+### Output & Formats
 - 📄 Multiple output formats: TXT (human-readable), JSON (raw data), SRT (subtitle file)
-- ⏰ Timestamp support for all formats
-- 🔍 Automatic video ID extraction from various YouTube URL formats
-- 🛡️ Comprehensive error handling and validation
-- 📱 Command-line interface with helpful usage instructions
+- ⏰ Timestamp preservation for all formats
 - 🎯 Preview of extracted subtitles in the terminal
 
-## Installation
+### Advanced Features
+- 🌍 Multi-language transcription support
+- 🧠 Multiple AI model sizes (tiny, base, small, medium, large)
+- 🔍 Automatic video ID extraction from various YouTube URL formats
+- 🛡️ Comprehensive error handling and validation
+- 📱 Enhanced command-line interface with multiple options
+- 🧹 Automatic cleanup of temporary files
+- 📁 Option to keep downloaded audio files
 
+## 🔧 Installation
+
+### Prerequisites
+- Node.js (version 14 or higher)
+- FFmpeg (for audio processing)
+- Internet connection
+
+### Install FFmpeg
+**Windows:** Download from [ffmpeg.org](https://ffmpeg.org/download.html)  
+**macOS:** `brew install ffmpeg`  
+**Linux:** `sudo apt install ffmpeg` (Ubuntu/Debian) or `sudo yum install ffmpeg` (CentOS/RHEL)
+
+### Install the Project
 1. Clone or download this repository
 2. Install dependencies:
 
@@ -21,29 +44,59 @@ A Node.js script that extracts subtitles/captions from YouTube videos and saves 
 npm install
 ```
 
-## Usage
+### Speech-to-Text Setup (Optional)
+For automatic transcription when subtitles aren't available, install Whisper:
+
+```bash
+# Option 1: Install OpenAI Whisper (Python required)
+pip install openai-whisper
+
+# Option 2: Try the Node.js bindings (may require additional setup)
+# The project will automatically detect available engines
+```
+
+## 📖 Usage
 
 ### Basic Usage
 
 ```bash
-# Extract subtitles as readable text (default)
+# Extract subtitles (tries existing subtitles first, then transcription)
 node index.js "https://youtu.be/TGiQyWqfNbg"
 
 # Or using npm script
 npm start "https://youtu.be/TGiQyWqfNbg"
 ```
 
-### Different Output Formats
+### Output Formats
 
 ```bash
-# Save as JSON (raw transcript data)
+# Save as readable text with timestamps (default)
+node index.js "https://youtu.be/TGiQyWqfNbg" txt
+
+# Save as JSON (raw transcript data with timing)
 node index.js "https://youtu.be/TGiQyWqfNbg" json
 
 # Save as SRT subtitle file
 node index.js "https://youtu.be/TGiQyWqfNbg" srt
+```
 
-# Save as readable text with timestamps
-node index.js "https://youtu.be/TGiQyWqfNbg" txt
+### Advanced Options
+
+```bash
+# Force transcription even if subtitles exist
+node index.js "https://youtu.be/TGiQyWqfNbg" txt --force-transcribe
+
+# Transcribe in different language
+node index.js "https://youtu.be/TGiQyWqfNbg" srt --language=es
+
+# Use different AI model size (tiny, base, small, medium, large)
+node index.js "https://youtu.be/TGiQyWqfNbg" json --model=small
+
+# Keep temporary audio files after processing
+node index.js "https://youtu.be/TGiQyWqfNbg" txt --keep-files
+
+# Combine multiple options
+node index.js "https://youtu.be/TGiQyWqfNbg" srt --force-transcribe --language=fr --model=medium --keep-files
 ```
 
 ### Supported URL Formats
@@ -88,11 +141,27 @@ Welcome to this tutorial
 Today we'll learn about...
 ```
 
-## Requirements
+## ⚙️ How It Works
 
-- Node.js (version 12 or higher)
+1. **Smart Detection**: First tries to fetch existing YouTube subtitles/captions
+2. **Automatic Fallback**: If no subtitles found, downloads video audio
+3. **Audio Processing**: Converts audio to optimal format for speech recognition
+4. **AI Transcription**: Uses Whisper AI models to generate accurate transcripts
+5. **Format Output**: Saves results in your chosen format with timestamps
+6. **Cleanup**: Automatically removes temporary files (unless `--keep-files` is used)
+
+## 📋 Requirements
+
+### Essential
+- Node.js (version 14 or higher)
+- FFmpeg installed and accessible
 - Internet connection
-- YouTube video must have captions/subtitles enabled
+
+### For Transcription (when subtitles aren't available)
+- Python 3.7+ with pip
+- OpenAI Whisper installed (`pip install openai-whisper`)
+- Sufficient disk space for temporary audio files
+- Processing power for AI transcription (larger models need more resources)
 
 ## Error Handling
 
@@ -131,18 +200,43 @@ Examples:
   npm start "https://youtu.be/TGiQyWqfNbg" json
 ```
 
-## Dependencies
+## 📦 Dependencies
 
-- `youtube-transcript`: For fetching YouTube video transcripts
-- `ytdl-core`: For YouTube video information and validation
+### Core Dependencies
+- `youtube-transcript`: Fetches existing YouTube video transcripts
+- `ytdl-core`: Downloads YouTube videos and extracts metadata
+- `fluent-ffmpeg`: Audio processing and format conversion
+- `whisper-node`: Node.js bindings for OpenAI Whisper (speech-to-text)
+- `nodejs-whisper`: Alternative Whisper implementation
+- `axios`: HTTP client for API requests
+
+### System Dependencies
+- **FFmpeg**: Required for audio processing
+- **Python + Whisper**: Required for AI transcription when subtitles aren't available
 
 ## License
 
 MIT License
 
-## Notes
+## 📝 Notes
 
-- This tool only works with videos that have captions/subtitles enabled
-- Some videos may have auto-generated captions while others have manually created ones
-- The quality and accuracy of extracted text depends on the original caption quality
-- Rate limiting may apply for excessive requests to YouTube's servers
+### Subtitle Extraction
+- Works with any YouTube video that has captions/subtitles enabled
+- Supports both auto-generated and manually created captions
+- Quality depends on the original caption accuracy
+
+### AI Transcription
+- **NEW**: Works with videos that have NO subtitles available
+- Requires additional setup (Python + Whisper)
+- Processing time depends on video length and model size
+- Larger models (medium, large) provide better accuracy but require more resources
+- Audio quality affects transcription accuracy
+
+### Performance & Limitations
+- First run may be slower as AI models download
+- Transcription is CPU-intensive (can use multiple cores)
+- Rate limiting may apply for YouTube downloads
+- Temporary files can use significant disk space for long videos
+
+### Supported Languages (for AI transcription)
+English, Spanish, French, German, Italian, Portuguese, Russian, Japanese, Korean, Chinese, Arabic, Turkish, Hindi, and many more. Use `--language=LANG` where LANG is the ISO language code.
